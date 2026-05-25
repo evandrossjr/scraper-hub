@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Scraper Hub</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:        #0d0f12;
+      --surface:   #151820;
+      --surface2:  #1c2030;
+      --border:    #252a35;
+      --accent:    #4f8ef7;
+      --accent-h:  #7aaeff;
+      --text:      #e8eaf0;
+      --muted:     #6b7280;
+      --success:   #34d399;
+      --danger:    #f87171;
+      --radius:    10px;
+      --font:      'Courier New', Courier, monospace;
+    }
+
+    body {
+      min-height: 100vh;
+      background: var(--bg);
+      font-family: var(--font);
+      color: var(--text);
+    }
+
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(79,142,247,.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(79,142,247,.03) 1px, transparent 1px);
+      background-size: 40px 40px;
+      pointer-events: none;
+    }
+
+    /* ── Header ── */
+    header {
+      position: sticky; top: 0; z-index: 10;
+      background: rgba(13,15,18,.85);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+      padding: .9rem 2rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: .7rem;
+      font-size: .85rem;
+      font-weight: 700;
+      letter-spacing: .1em;
+      text-transform: uppercase;
+    }
+
+    .brand-dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 6px var(--accent);
+      animation: pulse 2s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50%       { opacity: .4; }
+    }
+
+    .logout {
+      font-family: var(--font);
+      font-size: .72rem;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+      color: var(--muted);
+      text-decoration: none;
+      padding: .35rem .8rem;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      transition: color .2s, border-color .2s;
+    }
+
+    .logout:hover { color: var(--text); border-color: var(--muted); }
+
+    /* ── Layout ── */
+    main {
+      max-width: 780px;
+      margin: 0 auto;
+      padding: 2.5rem 1.5rem;
+      position: relative;
+      z-index: 1;
+    }
+
+    /* ── Send card ── */
+    .send-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.75rem 1.75rem 1.5rem;
+      margin-bottom: 2rem;
+    }
+
+    .send-card h2 {
+      font-size: .75rem;
+      letter-spacing: .1em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 1rem;
+    }
+
+    .input-row {
+      display: flex;
+      gap: .75rem;
+      align-items: stretch;
+    }
+
+    .url-input {
+      flex: 1;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      color: var(--text);
+      font-family: var(--font);
+      font-size: .85rem;
+      padding: .7rem 1rem;
+      outline: none;
+      transition: border-color .2s;
+    }
+
+    .url-input:focus { border-color: var(--accent); }
+    .url-input::placeholder { color: var(--muted); }
+
+    .btn-send {
+      background: var(--accent);
+      border: none;
+      border-radius: var(--radius);
+      color: #fff;
+      font-family: var(--font);
+      font-size: .78rem;
+      font-weight: 700;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+      padding: .7rem 1.4rem;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background .2s, transform .1s;
+      display: flex;
+      align-items: center;
+      gap: .5rem;
+    }
+
+    .btn-send:hover  { background: var(--accent-h); }
+    .btn-send:active { transform: scale(.97); }
+
+    .btn-send svg { transition: transform .2s; }
+    .btn-send:hover svg { transform: translateX(3px); }
+
+    /* spinner */
+    .btn-send .spinner {
+      display: none;
+      width: 14px; height: 14px;
+      border: 2px solid rgba(255,255,255,.35);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin .6s linear infinite;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .sending .spinner   { display: block; }
+    .sending .send-icon { display: none; }
+
+    /* feedback banner */
+    #feedback {
+      margin-top: .9rem;
+      font-size: .78rem;
+      padding: .55rem .9rem;
+      border-radius: var(--radius);
+      display: none;
+      align-items: center;
+      gap: .6rem;
+      border: 1px solid transparent;
+    }
+
+    #feedback.ok  {
+      display: flex;
+      background: rgba(52,211,153,.07);
+      border-color: rgba(52,211,153,.25);
+      color: var(--success);
+    }
+
+    #feedback.err {
+      display: flex;
+      background: rgba(248,113,113,.07);
+      border-color: rgba(248,113,113,.25);
+      color: var(--danger);
+    }
+
+    /* ── History ── */
+    .hist-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: .9rem;
+    }
+
+    .hist-header h2 {
+      font-size: .75rem;
+      letter-spacing: .1em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    .count-badge {
+      font-size: .7rem;
+      padding: .2rem .55rem;
+      border-radius: 20px;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+
+    .empty {
+      text-align: center;
+      color: var(--muted);
+      font-size: .8rem;
+      padding: 3rem 0;
+      border: 1px dashed var(--border);
+      border-radius: var(--radius);
+    }
+
+    .hist-list { list-style: none; display: flex; flex-direction: column; gap: .6rem; }
+
+    .hist-item {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: .85rem 1.1rem;
+      display: flex;
+      align-items: center;
+      gap: .9rem;
+      animation: slideIn .25s ease;
+    }
+
+    @keyframes slideIn {
+      from { opacity: 0; transform: translateY(-6px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .status-dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .status-dot.sucesso { background: var(--success); box-shadow: 0 0 5px var(--success); }
+    .status-dot.erro    { background: var(--danger);  box-shadow: 0 0 5px var(--danger); }
+
+    .hist-url {
+      flex: 1;
+      font-size: .82rem;
+      color: var(--text);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .hist-time {
+      font-size: .7rem;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <div class="brand-dot"></div>
+    Scraper Hub
+  </div>
+  <a href="/logout" class="logout">Sair</a>
+</header>
+
+<main>
+  <!-- Send form -->
+  <div class="send-card">
+    <h2>Enviar URL para o n8n</h2>
+    <div class="input-row">
+      <input id="url-input" class="url-input" type="url"
+             placeholder="https://loja.com.br/produto/..." autocomplete="off">
+      <button id="btn-send" class="btn-send" onclick="enviar()">
+        <span class="spinner"></span>
+        <span class="send-icon">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none"
+               stroke="currentColor" stroke-width="2.2"
+               stroke-linecap="round" stroke-linejoin="round">
+            <line x1="22" y1="2" x2="11" y2="13"/>
+            <polygon points="22 2 15 22 11 13 2 9 22 2"/>
+          </svg>
+        </span>
+        Disparar
+      </button>
+    </div>
+    <div id="feedback"></div>
+  </div>
+
+  <!-- History -->
+  <div class="hist-header">
+    <h2>Histórico da sessão</h2>
+    <span class="count-badge" id="count">{{ historico|length }}</span>
+  </div>
+
+  <ul class="hist-list" id="hist-list">
+    {% if not historico %}
+      <li class="empty" id="empty-msg">Nenhum envio ainda.</li>
+    {% else %}
+      {% for e in historico %}
+        <li class="hist-item">
+          <div class="status-dot {{ e.status }}"></div>
+          <span class="hist-url" title="{{ e.url }}">{{ e.url }}</span>
+          <span class="hist-time">{{ e.hora }}</span>
+        </li>
+      {% endfor %}
+    {% endif %}
+  </ul>
+</main>
+
+<script>
+  async function enviar() {
+    const input = document.getElementById('url-input');
+    const btn   = document.getElementById('btn-send');
+    const url   = input.value.trim();
+
+    if (!url) { flash('err', 'Cole uma URL antes de disparar.'); return; }
+
+    btn.classList.add('sending');
+    btn.disabled = true;
+    flash('ok', 'Processando... isso pode levar alguns segundos.');
+
+    try {
+      const form = new FormData();
+      form.append('url', url);
+
+      const res = await fetch('/enviar', { method: 'POST', body: form });
+
+      if (!res.ok) {
+        const data = await res.json();
+        flash('err', data.msg || 'Erro desconhecido.');
+        return;
+      }
+
+      // Baixa o ZIP automaticamente
+      const blob = await res.blob();
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'produto.zip';
+      a.click();
+
+      flash('ok', 'Download iniciado!');
+      input.value = '';
+      addHistItem({ url, hora: new Date().toLocaleString('pt-BR'), status: 'sucesso' });
+
+    } catch(e) {
+      flash('err', 'Erro de rede: ' + e.message);
+    } finally {
+      btn.classList.remove('sending');
+      btn.disabled = false;
+    }
+  }
+
+  function flash(type, msg) {
+    const fb = document.getElementById('feedback');
+    fb.textContent = msg;
+    fb.className = type;
+  }
+
+  function addHistItem(e) {
+    const empty = document.getElementById('empty-msg');
+    if (empty) empty.remove();
+
+    const li = document.createElement('li');
+    li.className = 'hist-item';
+    li.innerHTML = `
+      <div class="status-dot ${e.status}"></div>
+      <span class="hist-url" title="${e.url}">${e.url}</span>
+      <span class="hist-time">${e.hora}</span>
+    `;
+
+    const list = document.getElementById('hist-list');
+    list.prepend(li);
+
+    const count = document.getElementById('count');
+    count.textContent = parseInt(count.textContent || 0) + 1;
+  }
+
+  // Enviar com Enter
+  document.getElementById('url-input')
+    .addEventListener('keydown', e => { if (e.key === 'Enter') enviar(); });
+</script>
+</body>
+</html>
